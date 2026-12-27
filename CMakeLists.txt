@@ -17,21 +17,25 @@ include (${CMAKE_MODULES_DIR}/deps/wxWidgets_pre.cmake)
 add_subdirectory (${DEPS_DIR}/wxWidgets ${CMAKE_BINARY_DIR}/deps/wxWidgets)
 include (${CMAKE_MODULES_DIR}/deps/wxWidgets.cmake)
 
-# Bzip2 Sources for DiffPatcher
-set (BZIP2_SOURCES
-    "${DEPS_DIR}/bzip2/blocksort.c"
-    "${DEPS_DIR}/bzip2/bzlib.c"
-    "${DEPS_DIR}/bzip2/compress.c"
-    "${DEPS_DIR}/bzip2/crctable.c"
-    "${DEPS_DIR}/bzip2/decompress.c"
-    "${DEPS_DIR}/bzip2/huffman.c"
-    "${DEPS_DIR}/bzip2/randtable.c"
-)
+# Build bzip2 through its own CMake so it generates bz_version.h.
+# Its CMake minimum is 3.12 (CMP0077 unset), so pass options through cache.
+set (ENABLE_LIB_ONLY ON CACHE BOOL "Build only bzip2's library for TBOI Launcher" FORCE)
+set (ENABLE_APP OFF CACHE BOOL "Disable bzip2 command-line applications" FORCE)
+set (ENABLE_TESTS OFF CACHE BOOL "Disable bzip2 submodule tests" FORCE)
+set (ENABLE_EXAMPLES OFF CACHE BOOL "Disable bzip2 examples" FORCE)
+set (ENABLE_DOCS OFF CACHE BOOL "Disable bzip2 documentation" FORCE)
+set (ENABLE_SHARED_LIB OFF CACHE BOOL "Use static bzip2 for TBOI Launcher" FORCE)
+set (ENABLE_STATIC_LIB ON CACHE BOOL "Build static bzip2 for TBOI Launcher" FORCE)
+add_subdirectory ("${DEPS_DIR}/bzip2" "${CMAKE_BINARY_DIR}/deps/bzip2" EXCLUDE_FROM_ALL)
+if (NOT TARGET bz2_static)
+    message (FATAL_ERROR "bzip2 submodule did not create its bz2_static target")
+endif ()
+
 
 # Source files for GUI Library
 file (GLOB_RECURSE CORE_SOURCES "src/core/*.cpp" "include/core/*.h")
 file (GLOB_RECURSE UI_SOURCES "src/ui/*.cpp" "include/ui/*.h")
-set (ALL_GUI_SOURCES ${CORE_SOURCES} ${UI_SOURCES} ${BZIP2_SOURCES} "src/main.cpp")
+set (ALL_GUI_SOURCES ${CORE_SOURCES} ${UI_SOURCES} "src/main.cpp")
 
 # MinHook Sources
 set (MINHOOK_SOURCES
@@ -75,6 +79,7 @@ target_include_directories (TBOI_LauncherApp PRIVATE
 target_link_libraries (TBOI_LauncherApp PRIVATE
     wxbase
     wxcore
+    bz2_static
     comctl32
     shlwapi
     version
@@ -127,7 +132,7 @@ add_custom_command(
 )
 
 # Target 4: Unit Tests Executable
-add_executable (TBOI_Launcher_Tests ${CORE_SOURCES} ${BZIP2_SOURCES} "src/tests.cpp")
+add_executable (TBOI_Launcher_Tests ${CORE_SOURCES} "src/tests.cpp")
 target_include_directories (TBOI_Launcher_Tests PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${DEPS_DIR}"
@@ -137,6 +142,7 @@ target_include_directories (TBOI_Launcher_Tests PRIVATE
     "${DEPS_DIR}/steamapi"
 )
 target_link_libraries (TBOI_Launcher_Tests PRIVATE
+    bz2_static
     comctl32
     shlwapi
     version
